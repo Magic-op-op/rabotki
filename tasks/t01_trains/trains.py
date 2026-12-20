@@ -1,3 +1,4 @@
+# Задача 1. Расписание поездов
 import re
 import sys
 
@@ -14,7 +15,6 @@ def format_time(minutes):
 
 
 def main():
-    # Определяем источник ввода: файл из аргумента или stdin
     if len(sys.argv) > 1:
         with open(sys.argv[1], "r", encoding="utf-8") as f:
             lines = f.readlines()
@@ -28,13 +28,11 @@ def main():
         if not line or line.startswith("#"):
             continue
 
-        # Разделяем по первому двоеточию: название и остальное
         if ":" not in line:
             continue
         name_part, rest = line.split(":", 1)
         name = name_part.strip()
 
-        # Ищем два времени вида ЧЧ:ММ в остатке строки
         times = re.findall(r"\d{1,2}:\d{2}", rest)
         if len(times) < 2:
             continue
@@ -43,7 +41,6 @@ def main():
         arr = parse_time(arr_str)
         dep = parse_time(dep_str)
 
-        # Если отправление раньше прибытия — уходит на следующие сутки
         if dep < arr:
             dep += 24 * 60
 
@@ -53,10 +50,10 @@ def main():
         print("Минимальное количество платформ: 0")
         return
 
-    # Сортируем по времени прибытия, при равенстве — по порядку ввода
+    # Сортируем по времени прибытия
     trains.sort(key=lambda x: (x[0], x[1]))
 
-    # Список платформ: каждая хранит время освобождения и список поездов
+    # Список платформ
     platforms = []
 
     for arr, _, name, arr_min, dep_str in trains:
@@ -65,16 +62,15 @@ def main():
             dep_min += 24 * 60
 
         placed = False
-        # Ищем свободную платформу с наименьшим номером
+
         for p in platforms:
-            # Поезд занимает полуинтервал [прибытие, отправление)
+
             if p["free_at"] <= arr:
                 p["free_at"] = dep_min
                 p["trains"].append(f"{name} ({format_time(arr)}–{dep_str})")
                 placed = True
                 break
 
-        # Если свободных нет — создаём новую
         if not placed:
             platforms.append(
                 {
