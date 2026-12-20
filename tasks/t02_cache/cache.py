@@ -1,6 +1,5 @@
 import sys
 import time
-from collections import OrderedDict
 
 
 def format_number(n):
@@ -35,35 +34,86 @@ class Catalog:
 
 
 class LRUCache:
-    """Обычный LRU-кэш на OrderedDict (хэш-таблица + двусвязный список)."""
-
-    def __init__(self, capacity):
+    def __init__(self, capacity, table_size=2048):
         self.capacity = capacity
-        self.data = OrderedDict()
+        self.table_size = max(2, table_size)
+        self.keys = [None] * self.table_size
+        self.values = [None] * self.table_size
+        self.deleted = [False] * self.table_size
+        self.size = 0
+        self.order = []
+
+    def _hash(self, key):
+        return hash(key) % self.table_size
+
+    def _find_slot(self, key):
+        idx = self._hash(key)
+        first_deleted = None
+        for _ in range(self.table_size):
+            if self.keys[idx] is None:
+                if not self.deleted[idx]:
+                    return idx, False
+                if first_deleted is None:
+                    first_deleted = idx
+            elif self.keys[idx] == key:
+                return idx, True
+            idx = (idx + 1) % self.table_size
+        if first_deleted is not None:
+            return first_deleted, False
+        return -1, False
 
     def get(self, key):
-        if key not in self.data:
+        idx, found = self._find_slot(key)
+        if not found:
             return None
-        self.data.move_to_end(key)
-        return self.data[key]
+        if key in self.order:
+            self.order.remove(key)
+        self.order.append(key)
+        return self.values[idx]
 
     def put(self, key, value):
-        if key in self.data:
-            self.data[key] = value
-            self.data.move_to_end(key)
-        else:
-            if len(self.data) >= self.capacity:
-                self.data.popitem(last=False)
-            self.data[key] = value
+        idx, found = self._find_slot(key)
+        if found:
+            self.values[idx] = value
+            if key in self.order:
+                self.order.remove(key)
+            self.order.append(key)
+            return
+
+        if self.capacity == 0:
+            return
+
+        if self.size >= self.capacity:
+            oldest = self.order.pop(0)
+            old_idx, old_found = self._find_slot(oldest)
+            if old_found:
+                self.keys[old_idx] = None
+                self.values[old_idx] = None
+                self.deleted[old_idx] = True
+            self.size -= 1
+
+        if idx == -1:
+            return
+        self.keys[idx] = key
+        self.values[idx] = value
+        self.deleted[idx] = False
+        self.order.append(key)
+        self.size += 1
 
     def delete(self, key):
-        if key in self.data:
-            del self.data[key]
-            return True
-        return False
+        idx, found = self._find_slot(key)
+        if not found:
+            return False
+        self.keys[idx] = None
+        self.values[idx] = None
+        self.deleted[idx] = True
+        if key in self.order:
+            self.order.remove(key)
+        self.size -= 1
+        return True
 
     def items_fresh_to_old(self):
-        return list(reversed(self.data.keys()))
+        return list(reversed(self.order))
 
 
 def parse_args(argv):
