@@ -35,36 +35,70 @@ class Catalog:
 
 
 class LRUCache:
-    """Обычный LRU-кэш на OrderedDict (хэш-таблица + двусвязный список)."""
+    """LRU-кэш на хэш-таблице с цепочками (chaining)."""
 
-    def __init__(self, capacity):
+    def __init__(self, capacity, buckets_count=1024):
         self.capacity = capacity
-        self.data = OrderedDict()
+        self.buckets_count = max(1, buckets_count)
+        self.buckets = [[] for _ in range(self.buckets_count)]
+        self.size = 0
+        self.order = []  # список ключей от старого к свежему
+
+    def _hash(self, key):
+        return hash(key) % self.buckets_count
+
+    def _find(self, key):
+        bucket = self.buckets[self._hash(key)]
+        for idx, (k, v) in enumerate(bucket):
+            if k == key:
+                return bucket, idx, v
+        return bucket, -1, None
 
     def get(self, key):
-        if key not in self.data:
+        bucket, idx, val = self._find(key)
+        if idx == -1:
             return None
-        self.data.move_to_end(key)
-        return self.data[key]
+        # обновляем свежесть
+        if key in self.order:
+            self.order.remove(key)
+        self.order.append(key)
+        return val
 
     def put(self, key, value):
-        if key in self.data:
-            self.data[key] = value
-            self.data.move_to_end(key)
-        else:
-            if len(self.data) >= self.capacity:
-                self.data.popitem(last=False)
-            self.data[key] = value
+        bucket, idx, _ = self._find(key)
+        if idx != -1:
+            bucket[idx] = (key, value)
+            if key in self.order:
+                self.order.remove(key)
+            self.order.append(key)
+            return
+
+        if self.capacity == 0:
+            return
+
+        if self.size >= self.capacity:
+            oldest = self.order.pop(0)
+            old_bucket, old_idx, _ = self._find(oldest)
+            if old_idx != -1:
+                old_bucket.pop(old_idx)
+            self.size -= 1
+
+        self.buckets[self._hash(key)].append((key, value))
+        self.order.append(key)
+        self.size += 1
 
     def delete(self, key):
-        if key in self.data:
-            del self.data[key]
-            return True
-        return False
+        bucket, idx, _ = self._find(key)
+        if idx == -1:
+            return False
+        bucket.pop(idx)
+        if key in self.order:
+            self.order.remove(key)
+        self.size -= 1
+        return True
 
     def items_fresh_to_old(self):
-        return list(reversed(self.data.keys()))
-
+        return list(reversed(self.order))
 
 def parse_args(argv):
     if len(argv) < 2:
