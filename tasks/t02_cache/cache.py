@@ -8,7 +8,8 @@ def format_number(n):
 
 class Catalog:
     def __init__(self, path, delay=0.0):
-        self.items = {}
+        self.keys = []
+        self.values = []
         self.delay = delay
         try:
             with open(path, "r", encoding="utf-8") as f:
@@ -22,7 +23,8 @@ class Catalog:
                     sku = sku.strip()
                     name = name.strip()
                     if sku:
-                        self.items[sku] = name
+                        self.keys.append(sku)
+                        self.values.append(name)
         except OSError as e:
             print(f"ошибка: {e}", file=sys.stderr)
             sys.exit(1)
@@ -30,7 +32,10 @@ class Catalog:
     def get(self, sku):
         if self.delay > 0:
             time.sleep(self.delay)
-        return self.items.get(sku)
+        for i in range(len(self.keys)):
+            if self.keys[i] == sku:
+                return self.values[i]
+        return None
 
 
 class LRUCache:
