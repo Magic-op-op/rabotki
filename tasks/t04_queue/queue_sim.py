@@ -1,4 +1,4 @@
-# Задача 4.
+# Задача 4. Симулятор очереди
 import argparse
 import heapq
 import math
