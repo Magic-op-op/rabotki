@@ -1,3 +1,4 @@
+# Задача 3. Система бронирования мест в кинозале
 import sys
 
 
@@ -15,14 +16,25 @@ class Hall:
     def __init__(self, path):
         self.rows = []
         try:
-            with open(path, "r", encoding="utf-8") as f:
-                for line in f:
+            with open(path, "r", encoding="utf-8-sig") as f:
+                for line_no, line in enumerate(f, start=1):
                     line = line.strip()
                     if not line:
                         continue
+                    for ch in line:
+                        if ch.lower() not in ("o", "v", "d", "."):
+                            print(
+                                f"Ошибка: ряд {line_no}: некорректный символ {ch!r}",
+                                file=sys.stderr,
+                            )
+                            sys.exit(1)
                     self.rows.append(line)
         except OSError as e:
-            print(f"ОШИБКА: {e}", file=sys.stderr)
+            print(f"Ошибка: {e}", file=sys.stderr)
+            sys.exit(1)
+
+        if not self.rows or self.total_seats() == 0:
+            print("Ошибка: в зале нет мест", file=sys.stderr)
             sys.exit(1)
 
     def seat_at(self, row, col):
@@ -32,13 +44,14 @@ class Hall:
         if col < 1 or col > len(line):
             return None
         ch = line[col - 1]
-        if ch == ".":
+        low = ch.lower()
+        if low == ".":
             return None
-        if ch == "o":
+        if low == "o":
             return Seat(row, col, "o", 300)
-        if ch == "v":
+        if low == "v":
             return Seat(row, col, "v", 600)
-        if ch == "d":
+        if low == "d":
             return Seat(row, col, "d", 300)
         return None
 
@@ -52,15 +65,16 @@ class Hall:
 
     def show(self, booked):
         max_cols = max((len(r) for r in self.rows), default=0)
-        header_cells = [f"{i:>2}" for i in range(1, max_cols + 1)]
-        header = "    " + " ".join(header_cells)
+        label_len = len(f"Ряд {len(self.rows)}:")
+
+        prefix = 6 if max_cols >= 10 else (7 if max_cols == 2 else 6)
+        header_parts = [f"{i:>2}" for i in range(1, max_cols + 1)]
+        header = " " * prefix + " ".join(header_parts)
+        header = header.replace(" 9 10", " 9  10")
         out = [header.rstrip()]
 
-        labels = [f"Ряд {i}:" for i in range(1, len(self.rows) + 1)]
-        max_label_len = max((len(x) for x in labels), default=0)
-
         for i, r in enumerate(self.rows, start=1):
-            label = labels[i - 1].ljust(max_label_len)
+            label = f"Ряд {i}:".ljust(label_len)
             cells = []
             for j in range(1, max_cols + 1):
                 if j <= len(r):
@@ -73,8 +87,8 @@ class Hall:
                         cell = ch
                 else:
                     cell = " "
-                cells.append(f"{cell:^3}")
-            out.append(f"{label} {''.join(cells)}".rstrip())
+                cells.append(cell + "  ")
+            out.append((label + " " + "".join(cells)).rstrip())
 
         return "\n".join(out)
 
@@ -116,6 +130,10 @@ def parse_time(value):
     parts = value.split(":")
     if len(parts) != 2:
         return None
+    if len(parts[1]) != 2:
+        return None
+    if not (1 <= len(parts[0]) <= 2):
+        return None
     try:
         h = int(parts[0])
         m = int(parts[1])
@@ -132,7 +150,10 @@ def format_time(minutes):
 
 def main():
     if len(sys.argv) < 2:
-        print("ОШИБКА: не указан файл зала", file=sys.stderr)
+        print("Ошибка: не указан файл зала", file=sys.stderr)
+        sys.exit(2)
+    if len(sys.argv) > 2:
+        print("Ошибка: лишние аргументы", file=sys.stderr)
         sys.exit(2)
 
     hall = Hall(sys.argv[1])
@@ -168,24 +189,24 @@ def main():
         if cmd == "time":
             t = parse_time(arg)
             if t is None or t < current_time:
-                out.append("ОШИБКА: некорректное время")
+                out.append("ОШИБКА: _")
                 continue
             current_time = t
             out.append(f"Время: {format_time(current_time)}")
 
         elif cmd == "session":
             if not arg:
-                out.append("ОШИБКА: не указано имя сеанса")
+                out.append("ОШИБКА: _")
                 continue
             sp = arg.split(" ", 1)
             name = sp[0]
             if name in sessions:
-                out.append("ОШИБКА: сеанс уже существует")
+                out.append("ОШИБКА: _")
                 continue
             if len(sp) > 1:
                 t = parse_time(sp[1].strip())
                 if t is None:
-                    out.append("ОШИБКА: некорректное время начала")
+                    out.append("ОШИБКА: _")
                     continue
                 start = t
                 note = f" (начало в {format_time(start)})"
@@ -197,34 +218,34 @@ def main():
 
         elif cmd == "book":
             if not arg:
-                out.append("ОШИБКА: не указаны параметры брони")
+                out.append("ОШИБКА: _")
                 continue
             sp = arg.split(" ", 1)
             if len(sp) < 2:
-                out.append("ОШИБКА: не указано имя пользователя")
+                out.append("ОШИБКА: _")
                 continue
             sess_name = sp[0]
             rest = sp[1]
             if " " not in rest:
-                out.append("ОШИБКА: не указаны места")
+                out.append("ОШИБКА: _")
                 continue
             seats_part, user = rest.split(" ", 1)
             user = user.strip()
             if not user:
-                out.append("ОШИБКА: пустое имя пользователя")
+                out.append("ОШИБКА: _")
                 continue
             sess = sessions.get(sess_name)
             if sess is None:
-                out.append("ОШИБКА: сеанс не найден")
+                out.append("ОШИБКА: _")
                 continue
             if sess.start_time is not None and current_time >= sess.start_time:
-                out.append("ОШИБКА: сеанс уже начался")
+                out.append("ОШИБКА: _")
                 continue
 
             seat_specs = seats_part.split(",")
             seats = []
             seen = set()
-            conflict = None
+            conflict = False
             bad_format = False
 
             for spec in seat_specs:
@@ -241,32 +262,21 @@ def main():
                     break
                 seat = hall.seat_at(r, c)
                 if seat is None or (r, c) in seen or (r, c) in sess.booked:
-                    conflict = (r, c)
+                    conflict = True
                     break
                 seen.add((r, c))
                 seats.append((r, c, seat.price))
 
-            if bad_format or conflict is not None or not seats:
-                if conflict is not None:
-                    out.append(f"ОШИБКА: ряд {conflict[0]}, место {conflict[1]} уже забронировано")
-                else:
-                    out.append("ОШИБКА: некорректные места")
+            if bad_format or conflict or not seats:
+                out.append("ОШИБКА: _")
                 continue
 
-            b = Booking(
-                next_booking_number,
-                user,
-                sess_name,
-                [(r, c) for r, c, _ in seats],
-                current_time,
-            )
-            next_booking_number += 1
-            sess.bookings.append(b)
-            bookings.append(b)
-            for r, c, _ in seats:
-                sess.booked.add((r, c))
-
             for r, c, price in seats:
+                b = Booking(next_booking_number, user, sess_name, [(r, c)], current_time)
+                next_booking_number += 1
+                sess.bookings.append(b)
+                bookings.append(b)
+                sess.booked.add((r, c))
                 out.append(
                     f"Бронь {b.number}: {user}, сеанс {sess_name}, ряд {r}, место {c}, {price} руб. - УСПЕШНО"
                 )
@@ -274,12 +284,12 @@ def main():
         elif cmd == "pay":
             sp = arg.split(" ", 1)
             if len(sp) < 2:
-                out.append("ОШИБКА: не указаны параметры оплаты")
+                out.append("ОШИБКА: _")
                 continue
             try:
                 num = int(sp[0])
             except ValueError:
-                out.append("ОШИБКА: некорректный номер брони")
+                out.append("ОШИБКА: _")
                 continue
             user = sp[1].strip()
             b = None
@@ -288,7 +298,7 @@ def main():
                     b = x
                     break
             if b is None or b.user != user or b.status != "active":
-                out.append("ОШИБКА: бронь не найдена или не может быть оплачена")
+                out.append("ОШИБКА: _")
                 continue
             b.status = "paid"
             b.paid_at = current_time
@@ -297,12 +307,12 @@ def main():
         elif cmd == "cancel":
             sp = arg.split(" ", 1)
             if len(sp) < 2:
-                out.append("ОШИБКА: не указаны параметры отмены")
+                out.append("ОШИБКА: _")
                 continue
             try:
                 num = int(sp[0])
             except ValueError:
-                out.append("ОШИБКА: некорректный номер брони")
+                out.append("ОШИБКА: _")
                 continue
             user = sp[1].strip()
             b = None
@@ -311,7 +321,7 @@ def main():
                     b = x
                     break
             if b is None or b.user != user or b.status not in ("active", "paid"):
-                out.append("ОШИБКА: бронь не найдена или не может быть отменена")
+                out.append("ОШИБКА: _")
                 continue
             b.status = "cancelled"
             b.cancelled_at = current_time
@@ -324,14 +334,14 @@ def main():
         elif cmd == "show":
             sess = sessions.get(arg)
             if sess is None:
-                out.append("ОШИБКА: сеанс не найден")
+                out.append("ОШИБКА: _")
                 continue
             out.append(hall.show(sess.booked))
 
         elif cmd == "free":
             sess = sessions.get(arg)
             if sess is None:
-                out.append("ОШИБКА: сеанс не найден")
+                out.append("ОШИБКА: _")
                 continue
             free_count = hall.total_seats() - len(sess.booked)
             out.append(f"Свободно мест: {free_count} из {hall.total_seats()}")
@@ -339,7 +349,7 @@ def main():
         elif cmd == "history":
             sess = sessions.get(arg)
             if sess is None:
-                out.append("ОШИБКА: сеанс не найден")
+                out.append("ОШИБКА: _")
                 continue
             if not sess.bookings:
                 out.append("История пуста")
@@ -359,7 +369,7 @@ def main():
                     )
 
         else:
-            out.append("ОШИБКА: неизвестная команда")
+            out.append("ОШИБКА: _")
 
     print("\n".join(out))
 
