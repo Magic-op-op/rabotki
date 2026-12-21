@@ -1,4 +1,4 @@
-# Задача 4. Симулятор очереди
+# Задача 4. Симулятор очереди в магазине
 import argparse
 import heapq
 import math
