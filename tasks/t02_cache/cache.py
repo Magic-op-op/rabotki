@@ -136,10 +136,11 @@ class LRUCache:
         self.deleted_count = 0
         for i in range(len(old_keys)):
             k = old_keys[i]
-            if k is not None:
+            n = old_nodes[i]
+            if k is not None and n is not None:
                 idx, _, _ = self._find_slot(k)
                 self.keys[idx] = k
-                self.nodes[idx] = old_nodes[i]
+                self.nodes[idx] = n
 
     def _remove_node(self, node):
         node.prev.next = node.next
@@ -167,6 +168,8 @@ class LRUCache:
         if not found:
             return None
         node = self.nodes[idx]
+        if node is None:
+            return None
         self._remove_node(node)
         self._add_to_front(node)
         return node.value
