@@ -6,9 +6,35 @@ def format_number(n):
     return f"{n:,}".replace(",", " ")
 
 
+class CatalogTable:
+    def __init__(self, bucket_count=4096):
+        self.bucket_count = max(1, bucket_count)
+        self.buckets = []
+        for _ in range(self.bucket_count):
+            self.buckets.append([])
+
+    def _hash(self, key):
+        return hash(key) % self.bucket_count
+
+    def put(self, key, value):
+        bucket = self.buckets[self._hash(key)]
+        for i in range(len(bucket)):
+            if bucket[i][0] == key:
+                bucket[i] = (key, value)
+                return
+        bucket.append((key, value))
+
+    def get(self, key):
+        bucket = self.buckets[self._hash(key)]
+        for i in range(len(bucket)):
+            if bucket[i][0] == key:
+                return bucket[i][1]
+        return None
+
+
 class Catalog:
     def __init__(self, path, delay=0.0):
-        self.items = {}
+        self.table = CatalogTable()
         self.delay = delay
         try:
             with open(path, "r", encoding="utf-8") as f:
@@ -22,7 +48,7 @@ class Catalog:
                     sku = sku.strip()
                     name = name.strip()
                     if sku:
-                        self.items[sku] = name
+                        self.table.put(sku, name)
         except OSError as e:
             print(f"ошибка: {e}", file=sys.stderr)
             sys.exit(1)
@@ -30,7 +56,7 @@ class Catalog:
     def get(self, sku):
         if self.delay > 0:
             time.sleep(self.delay)
-        return self.items.get(sku)
+        return self.table.get(sku)
 
 
 class LRUCache:
