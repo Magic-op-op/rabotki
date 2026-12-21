@@ -34,8 +34,8 @@ class CatalogTable:
 
 class Catalog:
     def __init__(self, path, delay=0.0):
-        self.table = CatalogTable()
         self.delay = delay
+        pairs = []
         try:
             with open(path, "r", encoding="utf-8") as f:
                 for line in f:
@@ -48,16 +48,19 @@ class Catalog:
                     sku = sku.strip()
                     name = name.strip()
                     if sku:
-                        self.table.put(sku, name)
+                        pairs.append((sku, name))
         except OSError as e:
             print(f"Ошибка: {e}", file=sys.stderr)
             sys.exit(1)
+
+        self.table = CatalogTable(max(4096, len(pairs) * 2))
+        for sku, name in pairs:
+            self.table.put(sku, name)
 
     def get(self, sku):
         if self.delay > 0:
             time.sleep(self.delay)
         return self.table.get(sku)
-
 
 class Node:
     __slots__ = ("key", "value", "prev", "next")
@@ -209,7 +212,7 @@ class LRUCache:
             result.append(node.key)
             node = node.next
         return result
-    
+
 def parse_args(argv):
     if len(argv) < 2:
         print("Ошибка: не указан файл каталога", file=sys.stderr)
