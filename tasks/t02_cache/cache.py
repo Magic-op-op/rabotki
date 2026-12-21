@@ -59,15 +59,28 @@ class Catalog:
         return self.table.get(sku)
 
 
+class Node:
+    __slots__ = ("key", "value", "prev", "next")
+
+    def __init__(self, key=None, value=None):
+        self.key = key
+        self.value = value
+        self.prev = None
+        self.next = None
+
+
 class LRUCache:
     def __init__(self, capacity, table_size=2048):
         self.capacity = capacity
         self.table_size = max(2, table_size)
         self.keys = [None] * self.table_size
-        self.values = [None] * self.table_size
+        self.nodes = [None] * self.table_size
         self.deleted = [False] * self.table_size
         self.size = 0
-        self.order = []
+        self.head = Node()
+        self.tail = Node()
+        self.head.next = self.tail
+        self.tail.prev = self.head
 
     def _hash(self, key):
         return hash(key) % self.table_size
@@ -88,59 +101,77 @@ class LRUCache:
             return first_deleted, False
         return -1, False
 
+    def _remove_node(self, node):
+        node.prev.next = node.next
+        node.next.prev = node.prev
+        node.prev = None
+        node.next = None
+
+    def _add_to_front(self, node):
+        node.prev = self.head
+        node.next = self.head.next
+        self.head.next.prev = node
+        self.head.next = node
+
     def get(self, key):
         idx, found = self._find_slot(key)
         if not found:
             return None
-        if key in self.order:
-            self.order.remove(key)
-        self.order.append(key)
-        return self.values[idx]
+        node = self.nodes[idx]
+        self._remove_node(node)
+        self._add_to_front(node)
+        return node.value
 
     def put(self, key, value):
         idx, found = self._find_slot(key)
         if found:
-            self.values[idx] = value
-            if key in self.order:
-                self.order.remove(key)
-            self.order.append(key)
+            node = self.nodes[idx]
+            node.value = value
+            self._remove_node(node)
+            self._add_to_front(node)
             return
 
         if self.capacity == 0:
             return
 
         if self.size >= self.capacity:
-            oldest = self.order.pop(0)
-            old_idx, old_found = self._find_slot(oldest)
+            oldest = self.tail.prev
+            self._remove_node(oldest)
+            old_idx, old_found = self._find_slot(oldest.key)
             if old_found:
                 self.keys[old_idx] = None
-                self.values[old_idx] = None
+                self.nodes[old_idx] = None
                 self.deleted[old_idx] = True
             self.size -= 1
 
         if idx == -1:
             return
+        node = Node(key, value)
         self.keys[idx] = key
-        self.values[idx] = value
+        self.nodes[idx] = node
         self.deleted[idx] = False
-        self.order.append(key)
+        self._add_to_front(node)
         self.size += 1
 
     def delete(self, key):
         idx, found = self._find_slot(key)
         if not found:
             return False
+        node = self.nodes[idx]
+        self._remove_node(node)
         self.keys[idx] = None
-        self.values[idx] = None
+        self.nodes[idx] = None
         self.deleted[idx] = True
-        if key in self.order:
-            self.order.remove(key)
         self.size -= 1
         return True
 
     def items_fresh_to_old(self):
-        return list(reversed(self.order))
-
+        result = []
+        node = self.head.next
+        while node is not self.tail:
+            result.append(node.key)
+            node = node.next
+        return result
 
 def parse_args(argv):
     if len(argv) < 2:
