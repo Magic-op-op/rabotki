@@ -123,7 +123,8 @@ class LRUCache:
                 if first_deleted is None:
                     first_deleted = idx
             elif self.keys[idx] == key:
-                return idx, True, first_deleted
+                if self.nodes[idx] is not None:
+                    return idx, True, first_deleted
             idx = (idx + 1) % self.table_size
         return first_deleted if first_deleted is not None else -1, False, first_deleted
 
@@ -234,6 +235,8 @@ class LRUCache:
         if not found:
             return False
         node = self.nodes[idx]
+        if node is None:
+            return False
         self._remove_node(node)
         self.keys[idx] = None
         self.nodes[idx] = None
