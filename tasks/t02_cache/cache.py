@@ -50,7 +50,7 @@ class Catalog:
                     if sku:
                         self.table.put(sku, name)
         except OSError as e:
-            print(f"ошибка: {e}", file=sys.stderr)
+            print(f"Ошибка: {e}", file=sys.stderr)
             sys.exit(1)
 
     def get(self, sku):
@@ -70,8 +70,10 @@ class Node:
 
 
 class LRUCache:
-    def __init__(self, capacity, table_size=2048):
+    def __init__(self, capacity, table_size=None):
         self.capacity = capacity
+        if table_size is None:
+            table_size = max(2048, capacity * 4)
         self.table_size = max(2, table_size)
         self.keys = [None] * self.table_size
         self.nodes = [None] * self.table_size
@@ -173,9 +175,10 @@ class LRUCache:
             node = node.next
         return result
 
+
 def parse_args(argv):
     if len(argv) < 2:
-        print("ошибка: не указан файл каталога", file=sys.stderr)
+        print("Ошибка: не указан файл каталога", file=sys.stderr)
         sys.exit(2)
 
     path = None
@@ -188,37 +191,55 @@ def parse_args(argv):
         if arg == "--size":
             i += 1
             if i >= len(argv):
-                print("ошибка: не указано значение --size", file=sys.stderr)
+                print("Ошибка: не указано значение --size", file=sys.stderr)
                 sys.exit(2)
-            capacity = int(argv[i])
+            try:
+                capacity = int(argv[i])
+            except ValueError:
+                print(f"Ошибка: некорректное значение --size: {argv[i]}", file=sys.stderr)
+                sys.exit(2)
         elif arg == "--delay":
             i += 1
             if i >= len(argv):
-                print("ошибка: не указано значение --delay", file=sys.stderr)
+                print("Ошибка: не указано значение --delay", file=sys.stderr)
                 sys.exit(2)
-            delay = float(argv[i])
+            try:
+                delay = float(argv[i])
+            except ValueError:
+                print(f"Ошибка: некорректное значение --delay: {argv[i]}", file=sys.stderr)
+                sys.exit(2)
         elif arg.startswith("--size="):
-            capacity = int(arg.split("=", 1)[1])
+            val = arg.split("=", 1)[1]
+            try:
+                capacity = int(val)
+            except ValueError:
+                print(f"Ошибка: некорректное значение --size: {val}", file=sys.stderr)
+                sys.exit(2)
         elif arg.startswith("--delay="):
-            delay = float(arg.split("=", 1)[1])
+            val = arg.split("=", 1)[1]
+            try:
+                delay = float(val)
+            except ValueError:
+                print(f"Ошибка: некорректное значение --delay: {val}", file=sys.stderr)
+                sys.exit(2)
         elif arg.startswith("--"):
-            print(f"ошибка: неизвестный параметр {arg}", file=sys.stderr)
+            print(f"Ошибка: неизвестный параметр {arg}", file=sys.stderr)
             sys.exit(2)
         elif path is None:
             path = arg
         else:
-            print("ошибка: лишний аргумент", file=sys.stderr)
+            print("Ошибка: лишний аргумент", file=sys.stderr)
             sys.exit(2)
         i += 1
 
     if path is None:
-        print("ошибка: не указан файл каталога", file=sys.stderr)
+        print("Ошибка: не указан файл каталога", file=sys.stderr)
         sys.exit(2)
     if capacity < 0:
-        print("ошибка: --size должен быть >= 0", file=sys.stderr)
+        print("Ошибка: --size должен быть >= 0", file=sys.stderr)
         sys.exit(2)
     if delay < 0:
-        print("ошибка: --delay должен быть >= 0", file=sys.stderr)
+        print("Ошибка: --delay должен быть >= 0", file=sys.stderr)
         sys.exit(2)
 
     return path, capacity, delay
@@ -230,9 +251,8 @@ def main():
     cache = LRUCache(capacity)
 
     for raw_line in sys.stdin:
-        line = raw_line.rstrip("\n")
-        if not line.strip():
-            print("ошибка: пустая команда")
+        line = raw_line.strip()
+        if not line:
             continue
 
         parts = line.split(" ", 1)
@@ -241,7 +261,7 @@ def main():
 
         if cmd == "get":
             if not arg:
-                print("ошибка: пустой артикул")
+                print("Ошибка: пустой артикул")
                 continue
             val = cache.get(arg)
             if val is not None:
@@ -257,16 +277,16 @@ def main():
 
         elif cmd == "put":
             if ";" not in arg:
-                print("ошибка: put без значения")
+                print("Ошибка: put без значения")
                 continue
             sku, val = arg.split(";", 1)
             sku = sku.strip()
             val = val.strip()
             if not sku:
-                print("ошибка: пустой артикул")
+                print("Ошибка: пустой артикул")
                 continue
             if not val:
-                print("ошибка: пустое значение")
+                print("Ошибка: пустое значение")
                 continue
             if capacity > 0:
                 cache.put(sku, val)
@@ -274,7 +294,7 @@ def main():
 
         elif cmd == "del":
             if not arg:
-                print("ошибка: пустой артикул")
+                print("Ошибка: пустой артикул")
                 continue
             cache.delete(arg)
             print(f"{arg}: удалено")
@@ -290,7 +310,7 @@ def main():
                 )
 
         else:
-            print(f"ошибка: неизвестная команда {cmd}")
+            print(f"Ошибка: неизвестная команда {cmd}")
 
 
 if __name__ == "__main__":
