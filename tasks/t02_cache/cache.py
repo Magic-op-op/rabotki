@@ -7,28 +7,45 @@ def format_number(n):
 
 
 class CatalogTable:
-    def __init__(self, bucket_count=4096):
-        self.bucket_count = max(1, bucket_count)
-        self.buckets = []
-        for _ in range(self.bucket_count):
-            self.buckets.append([])
+    def __init__(self, size=4096):
+        self.size = max(2, size)
+        self.keys = [None] * self.size
+        self.values = [None] * self.size
+        self.count = 0
 
     def _hash(self, key):
-        return hash(key) % self.bucket_count
+        return hash(key) % self.size
+
+    def _resize(self):
+        old_keys = self.keys
+        old_values = self.values
+        self.size *= 2
+        self.keys = [None] * self.size
+        self.values = [None] * self.size
+        self.count = 0
+        for i in range(len(old_keys)):
+            if old_keys[i] is not None:
+                self.put(old_keys[i], old_values[i])
 
     def put(self, key, value):
-        bucket = self.buckets[self._hash(key)]
-        for i in range(len(bucket)):
-            if bucket[i][0] == key:
-                bucket[i] = (key, value)
+        if (self.count + 1) * 2 > self.size:
+            self._resize()
+        idx = self._hash(key)
+        while self.keys[idx] is not None:
+            if self.keys[idx] == key:
+                self.values[idx] = value
                 return
-        bucket.append((key, value))
+            idx = (idx + 1) % self.size
+        self.keys[idx] = key
+        self.values[idx] = value
+        self.count += 1
 
     def get(self, key):
-        bucket = self.buckets[self._hash(key)]
-        for i in range(len(bucket)):
-            if bucket[i][0] == key:
-                return bucket[i][1]
+        idx = self._hash(key)
+        while self.keys[idx] is not None:
+            if self.keys[idx] == key:
+                return self.values[idx]
+            idx = (idx + 1) % self.size
         return None
 
 
@@ -75,7 +92,7 @@ class Node:
 class LRUCache:
     def __init__(self, capacity, table_size=None):
         self.capacity = capacity
-        self.small = capacity <= 16
+        self.small = capacity <= 64
         if self.small:
             self.items = []
         else:
@@ -287,6 +304,8 @@ def main():
     catalog = Catalog(path, delay)
     cache = LRUCache(capacity)
 
+    out = []
+
     for raw_line in sys.stdin:
         line = raw_line.strip()
         if not line:
@@ -298,56 +317,60 @@ def main():
 
         if cmd == "get":
             if not arg:
-                print("Ошибка: пустой артикул")
+                out.append("Ошибка: пустой артикул")
                 continue
             val = cache.get(arg)
             if val is not None:
-                print(f'{arg}: "{val}"')
+                out.append(f'{arg}: "{val}"')
                 continue
             val = catalog.get(arg)
             if val is None:
-                print(f"{arg}: [товар не найден]")
+                out.append(f"{arg}: [товар не найден]")
             else:
                 if capacity > 0:
                     cache.put(arg, val)
-                print(f'{arg}: "{val}"')
+                out.append(f'{arg}: "{val}"')
 
         elif cmd == "put":
             if ";" not in arg:
-                print("Ошибка: put без значения")
+                out.append("Ошибка: put без значения")
                 continue
             sku, val = arg.split(";", 1)
             sku = sku.strip()
             val = val.strip()
             if not sku:
-                print("Ошибка: пустой артикул")
+                out.append("Ошибка: пустой артикул")
                 continue
             if not val:
-                print("Ошибка: пустое значение")
+                out.append("Ошибка: пустое значение")
                 continue
             if capacity > 0:
                 cache.put(sku, val)
-            print(f"{sku}: сохранено")
+            out.append(f"{sku}: сохранено")
 
         elif cmd == "del":
             if not arg:
-                print("Ошибка: пустой артикул")
+                out.append("Ошибка: пустой артикул")
                 continue
             cache.delete(arg)
-            print(f"{arg}: удалено")
+            out.append(f"{arg}: удалено")
 
         elif cmd == "list":
             keys = cache.items_fresh_to_old()
             if not keys:
-                print(f"Список (0 из {format_number(capacity)}): пусто")
+                out.append(f"Список (0 из {format_number(capacity)}): пусто")
             else:
-                print(
+                out.append(
                     f"Список ({format_number(len(keys))} из {format_number(capacity)}): "
                     + ", ".join(keys)
                 )
 
         else:
-            print(f"ОШИБКА: неизвестная команда {cmd}")
+            out.append(f"ОШИБКА: неизвестная команда {cmd}")
+
+    sys.stdout.write("\n".join(out))
+    if out:
+        sys.stdout.write("\n")
 
 
 if __name__ == "__main__":
