@@ -144,7 +144,7 @@ class LRUCache:
                 self.nodes[idx] = n
 
     def _remove_node(self, node):
-        if node.prev is None or node.next is None:
+        if node is None or node.prev is None or node.next is None:
             return
         node.prev.next = node.next
         node.next.prev = node.prev
@@ -203,8 +203,8 @@ class LRUCache:
 
         if self.size >= self.capacity:
             oldest = self.tail.prev
-            self._remove_node(oldest)
             old_idx, old_found, _ = self._find_slot(oldest.key)
+            self._remove_node(oldest)
             if old_found:
                 self.keys[old_idx] = None
                 self.nodes[old_idx] = None
@@ -213,6 +213,7 @@ class LRUCache:
             self.size -= 1
             if self.deleted_count * 2 >= self.table_size:
                 self._rehash()
+                idx, found, first_deleted = self._find_slot(key)
 
         if idx == -1:
             return
