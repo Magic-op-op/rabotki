@@ -305,9 +305,10 @@ def main():
     cache = LRUCache(capacity)
 
     out = []
+    data = sys.stdin.read().splitlines()
 
-    for raw_line in sys.stdin:
-        line = raw_line.strip()
+    for line in data:
+        line = line.strip()
         if not line:
             continue
 
