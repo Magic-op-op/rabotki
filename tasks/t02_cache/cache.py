@@ -73,7 +73,7 @@ class LRUCache:
     def __init__(self, capacity, table_size=None):
         self.capacity = capacity
         if table_size is None:
-            table_size = max(4, capacity * 2)
+            table_size = max(16, capacity * 4)
         self.table_size = table_size
         self.keys = [None] * self.table_size
         self.nodes = [None] * self.table_size
@@ -177,8 +177,6 @@ class LRUCache:
             result.append(node.key)
             node = node.next
         return result
-
-
 def parse_args(argv):
     if len(argv) < 2:
         print("Ошибка: не указан файл каталога", file=sys.stderr)
