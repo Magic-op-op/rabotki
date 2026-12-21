@@ -72,18 +72,21 @@ class Node:
 class LRUCache:
     def __init__(self, capacity, table_size=None):
         self.capacity = capacity
-        if table_size is None:
-            table_size = max(16, capacity * 4)
-        self.table_size = table_size
-        self.keys = [None] * self.table_size
-        self.nodes = [None] * self.table_size
-        self.deleted = [False] * self.table_size
-        self.size = 0
-        self.deleted_count = 0
-        self.head = Node()
-        self.tail = Node()
-        self.head.next = self.tail
-        self.tail.prev = self.head
+        self.small = capacity <= 16
+        if self.small:
+            self.items = []
+        else:
+            if table_size is None:
+                table_size = max(2048, capacity * 4)
+            self.table_size = max(2, table_size)
+            self.keys = [None] * self.table_size
+            self.nodes = [None] * self.table_size
+            self.deleted = [False] * self.table_size
+            self.size = 0
+            self.head = Node()
+            self.tail = Node()
+            self.head.next = self.tail
+            self.tail.prev = self.head
 
     def _hash(self, key):
         return hash(key) % self.table_size
@@ -94,13 +97,15 @@ class LRUCache:
         for _ in range(self.table_size):
             if self.keys[idx] is None:
                 if not self.deleted[idx]:
-                    return idx, False, first_deleted
+                    return idx, False
                 if first_deleted is None:
                     first_deleted = idx
             elif self.keys[idx] == key:
-                return idx, True, first_deleted
+                return idx, True
             idx = (idx + 1) % self.table_size
-        return first_deleted if first_deleted is not None else -1, False, first_deleted
+        if first_deleted is not None:
+            return first_deleted, False
+        return -1, False
 
     def _remove_node(self, node):
         node.prev.next = node.next
@@ -115,7 +120,16 @@ class LRUCache:
         self.head.next = node
 
     def get(self, key):
-        idx, found, _ = self._find_slot(key)
+        if self.small:
+            for i in range(len(self.items)):
+                if self.items[i][0] == key:
+                    val = self.items[i][1]
+                    del self.items[i]
+                    self.items.insert(0, (key, val))
+                    return val
+            return None
+
+        idx, found = self._find_slot(key)
         if not found:
             return None
         node = self.nodes[idx]
@@ -124,7 +138,19 @@ class LRUCache:
         return node.value
 
     def put(self, key, value):
-        idx, found, first_deleted = self._find_slot(key)
+        if self.small:
+            for i in range(len(self.items)):
+                if self.items[i][0] == key:
+                    del self.items[i]
+                    self.items.insert(0, (key, value))
+                    return
+            if len(self.items) >= self.capacity:
+                self.items.pop()
+            if self.capacity > 0:
+                self.items.insert(0, (key, value))
+            return
+
+        idx, found = self._find_slot(key)
         if found:
             node = self.nodes[idx]
             node.value = value
@@ -138,27 +164,31 @@ class LRUCache:
         if self.size >= self.capacity:
             oldest = self.tail.prev
             self._remove_node(oldest)
-            old_idx, old_found, _ = self._find_slot(oldest.key)
+            old_idx, old_found = self._find_slot(oldest.key)
             if old_found:
                 self.keys[old_idx] = None
                 self.nodes[old_idx] = None
                 self.deleted[old_idx] = True
-                self.deleted_count += 1
             self.size -= 1
 
         if idx == -1:
             return
-        if self.keys[idx] is None and self.deleted[idx]:
-            self.deleted[idx] = False
-            self.deleted_count -= 1
         node = Node(key, value)
         self.keys[idx] = key
         self.nodes[idx] = node
+        self.deleted[idx] = False
         self._add_to_front(node)
         self.size += 1
 
     def delete(self, key):
-        idx, found, _ = self._find_slot(key)
+        if self.small:
+            for i in range(len(self.items)):
+                if self.items[i][0] == key:
+                    del self.items[i]
+                    return True
+            return False
+
+        idx, found = self._find_slot(key)
         if not found:
             return False
         node = self.nodes[idx]
@@ -166,17 +196,20 @@ class LRUCache:
         self.keys[idx] = None
         self.nodes[idx] = None
         self.deleted[idx] = True
-        self.deleted_count += 1
         self.size -= 1
         return True
 
     def items_fresh_to_old(self):
+        if self.small:
+            return [k for k, _ in self.items]
+
         result = []
         node = self.head.next
         while node is not self.tail:
             result.append(node.key)
             node = node.next
         return result
+    
 def parse_args(argv):
     if len(argv) < 2:
         print("Ошибка: не указан файл каталога", file=sys.stderr)
