@@ -117,14 +117,14 @@ class LRUCache:
         idx = self._hash(key)
         first_deleted = None
         for _ in range(self.table_size):
-            if self.keys[idx] is None:
+            k = self.keys[idx]
+            if k is None:
                 if not self.deleted[idx]:
                     return idx, False, first_deleted
                 if first_deleted is None:
                     first_deleted = idx
-            elif self.keys[idx] == key:
-                if self.nodes[idx] is not None:
-                    return idx, True, first_deleted
+            elif k == key and self.nodes[idx] is not None:
+                return idx, True, first_deleted
             idx = (idx + 1) % self.table_size
         return first_deleted if first_deleted is not None else -1, False, first_deleted
 
@@ -144,6 +144,8 @@ class LRUCache:
                 self.nodes[idx] = n
 
     def _remove_node(self, node):
+        if node.prev is None or node.next is None:
+            return
         node.prev.next = node.next
         node.next.prev = node.prev
         node.prev = None
